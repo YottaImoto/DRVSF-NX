@@ -65,13 +65,14 @@ Measured on real Nintendo Switch hardware in handheld mode (720p, MSAA 2x, FXAA,
 | Clocks (CPU / GPU / RAM) | Measured Performance | Notes |
 | --- | --- | --- |
 | `1224 / 460.8 / 1600 MHz` | ~50–60 fps (~2.5–3.2 W) | Good battery life; dips in dense traffic / heavy intersections |
-| **`1581 / 537.6 / 1600 MHz`** | **~60 fps (recommended)** | **Recommended overclock for more-or-less stable 60 fps** |
+| **`1581 / 537.6 / 1600 MHz`** | **~60 fps (~5.5 W avg)** | **Recommended overclock for more-or-less stable 60 fps** |
 | `1785–1963 / 768+ / 1600+ MHz` | Locked 60.0 fps | Full headroom on both CPU and GPU |
 
 > [!TIP]
 > For **more-or-less stable 60 fps** in handheld mode, use **`1581 MHz CPU / 537 MHz GPU / 1600 MHz RAM`** (via
-> `sys-clk` / `Horizon OC`) together with a 4-core NSP forwarder. If you prefer lower clocks and flat frame pacing, you
-> can set `frame_cap = "45"` or `"30"` in `drvsf-nx.toml` (or in the in-game menu).
+> `sys-clk` / `Horizon OC`) together with a 4-core NSP forwarder — average battery draw at these clocks is around
+> **5.5 W**. If you prefer lower clocks and flat frame pacing, you can set `frame_cap = "45"` or `"30"` in
+> `drvsf-nx.toml` (or in the in-game menu).
 
 ## 💿 Your copy of the game
 
