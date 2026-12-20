@@ -54,7 +54,7 @@ int RexSwitchApplyFourCoreMode(int on);  // threading_switch.cpp: the forwarder'
 #endif
 
 // blur-nx (2026-11-18): the menu's colour and font, both at once (the font: the atlas made again between frames).
-REXCVAR_DEFINE_STRING(menu_color, "Green", "UI",
+REXCVAR_DEFINE_STRING(menu_color, "Yellow", "UI",
                       "The game menu's colour: Green, Yellow, Red, Blue, Purple, Pink, Orange, White or Rainbow");
 // Port 700 (Street12-NX v0.91.0, 2026-11-28, GPL-3.0): the console's shared fonts can be left alone. An emulator without the
 // system archives (Ryujinx with keys and no firmware) throws at the first pl request and the run ends; with this off the menu
@@ -596,6 +596,21 @@ std::vector<Setting> MakeSettings(const std::string& file) {
   // blur-nx (2026-11-18, the user: "make 4 core mode an option ... on by default and a warning that it is highly
   // reccomended to be left on").
   add(T_FOURCORE, "four_core_mode", true, on_off(), 0, Tr(H_FOURCORE));
+  add_raw(ru ? "ИИ: итерации расчёта" : "AI: refinement iterations", "dsf_ai_fp_iters", false,
+          {C("0", "0", "0"), C("1", "1", "1"), C("2", "2", "2"), C("3", "3", "3"), C("4", "4", "4"),
+           C(ru ? "5 (Xbox 360)" : "5 (Xbox 360)", "5", "5")},
+          2,
+          ru ? "Лимит fixed-point итераций ИИ-планировщика (2 = баланс, 5 = оригинал Xbox 360). Снижает просадки CPU в трафике."
+             : "Max fixed-point refinement iterations in the AI planner (2 = balanced, 5 = original Xbox 360). Reduces CPU dips in dense traffic.");
+  add_raw(ru ? "ИИ: кандидаты манёвров" : "AI: maneuver candidates", "dsf_ai_cand_limit", false,
+          {C("2", "2", "2"), C("3", "3", "3"), C("4", "4", "4"), C("5", "5", "5"),
+           C(ru ? "6 (Xbox 360)" : "6 (Xbox 360)", "6", "6")},
+          2,
+          ru ? "Лимит траекторий на машину в ИИ-планировщике (4 = баланс, 6 = оригинал Xbox 360). Снижает пиковую нагрузку на CPU."
+             : "Max maneuver rollout candidates per car in the AI planner (4 = balanced, 6 = original Xbox 360). Smooths worst-case CPU spikes.");
+  add_raw(ru ? "ИИ: доп. варианты газа" : "AI: extra throttle variants", "dsf_ai_extra_variants", false, on_off(), 0,
+          ru ? "Вторичные расчёты газа/тормоза в ИИ-планировщике. Выкл — ещё меньше просадок CPU в плотном трафике."
+             : "Run secondary throttle/brake variants in the AI planner. Off further reduces CPU spikes in heavy traffic.");
   add_raw(ru ? "Счётчик FPS" : "Show FPS", "banjo_show_fps", true, on_off(), 0,
           ru ? "Показывать счётчик FPS и времени GPU в углу экрана. Нужен перезапуск."
              : "Show the FPS and GPU frame-time overlay. Takes effect on next launch.");
@@ -626,7 +641,7 @@ std::vector<Setting> MakeSettings(const std::string& file) {
       {Q(Tr(C_GREEN), "Green"), Q(Tr(C_YELLOW), "Yellow"), Q(Tr(C_RED), "Red"), Q(Tr(C_BLUE), "Blue"),
        Q(Tr(C_PURPLE), "Purple"), Q(Tr(C_PINK), "Pink"), Q(Tr(C_ORANGE), "Orange"), Q(Tr(C_WHITE), "White"),
        Q(Tr(C_RAINBOW), "Rainbow")},
-      0, Tr(H_MENUCOLOR));
+      1, Tr(H_MENUCOLOR));
   for (Setting& x : s)  // the render targets are made anew for these: once, when the menu closes
     if (x.key == "banjo_renut_render_height_handheld" || x.key == "banjo_renut_render_height_docked" ||
         x.key == "banjo_renut_dynamic_resolution_handheld" || x.key == "banjo_renut_dynamic_resolution_docked" ||
@@ -733,9 +748,23 @@ bool Pressed(ImGuiKey a, ImGuiKey b = ImGuiKey_None, ImGuiKey c = ImGuiKey_None,
 
 // The tabs' names in the menu's language (DrawTabs).
 std::string TabName(int i) {
-  if (i == 0) return Tr(T_TAB_SETTINGS);
-  if (i == 1) return Tr(T_TAB_ACHIEVEMENTS);
-  return TrD(T_TAB_CONTROLS, i - 1);
+  const bool ru = (g_lang == 6);
+  if (i == 0) return ru ? "Изображение" : "Display";
+  if (i == 1) return ru ? "Управление" : "Controls";
+  if (i == 2) return ru ? "Система" : "System";
+  if (i == 3) return Tr(T_TAB_ACHIEVEMENTS);
+  return TrD(T_TAB_CONTROLS, i - 3);
+}
+
+int TabOfSettingKey(const std::string& key) {
+  if (key == "input_rumble" || key == "input_xbox_layout" || key == "input_joycon_sideways" ||
+      key == "input_joycon_sideways_stick" || key == "input_right_stick_throttle" || key == "input_menu_combo")
+    return 1;  // kControls
+  if (key == "four_core_mode" || key == "banjo_show_fps" || key == "menu_color" || key == "menu_font" ||
+      key == "menu_background_opacity" || key == "dsf_ai_fp_iters" || key == "dsf_ai_cand_limit" ||
+      key == "dsf_ai_extra_variants")
+    return 2;  // kSystem
+  return 0;    // kDisplay
 }
 
 }  // namespace
@@ -937,11 +966,19 @@ void GameMenuDialog::Relabel() {
     copy(controls_[p], MakeControls(p));
 }
 
+void GameMenuDialog::RebuildTabIndices() {
+  for (auto& v : tab_indices_)
+    v.clear();
+  for (size_t i = 0; i < settings_.size(); ++i)
+    tab_indices_[TabOfSettingKey(settings_[i].key)].push_back(i);
+}
+
 void GameMenuDialog::LoadValues() {
   if (!loaded_) {
     settings_ = MakeSettings(config_path_.filename().string());
     for (int p = 0; p < 4; ++p)
       controls_[p] = MakeControls(p);
+    RebuildTabIndices();
   }
   auto load = [&](Setting& s) {
     if (s.key == kResetKey)
@@ -1057,8 +1094,8 @@ bool GameMenuDialog::AnyButtonDown() const {
 }
 
 int GameMenuDialog::RowCount() const {
-  if (tab_ == kSettings)
-    return int(settings_.size());
+  if (tab_ <= kSystem)
+    return int(tab_indices_[tab_].size());
   if (tab_ == kAchievements) {
     rex::system::AchievementManager* manager = Achievements();
     return manager ? int(manager->ListAchievements().size()) : 0;
@@ -1123,7 +1160,7 @@ void GameMenuDialog::OnDraw(ImGuiIO& io) {
       }
       row = std::clamp(row, 0, rows - 1);
       if (tab_ != kAchievements) {
-        Setting& s = tab_ == kSettings ? settings_[size_t(row)] : controls_[tab_ - kP1][size_t(row)];
+        Setting& s = tab_ <= kSystem ? settings_[tab_indices_[tab_][size_t(row)]] : controls_[tab_ - kP1][size_t(row)];
         // Confirm by the layout, as ImGui's own (ApplyEntry): the bottom button with the Xbox layout, else A.
         const ImGuiKey confirm = io.ConfigNavSwapGamepadButtons ? ImGuiKey_GamepadFaceRight : ImGuiKey_GamepadFaceDown;
         if (Pressed(ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft, ImGuiKey_LeftArrow))
@@ -1182,8 +1219,8 @@ void GameMenuDialog::OnDraw(ImGuiIO& io) {
                       ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoScrollbar);
     if (!font)
       ImGui::SetWindowFontScale(scale);
-    if (tab_ == kSettings)
-      DrawSettingsRows(settings_, false, 0);
+    if (tab_ <= kSystem)
+      DrawSettingsRows(settings_, false, 0, &tab_indices_[tab_]);
     else if (tab_ == kAchievements)
       DrawAchievements();
     else
@@ -1272,7 +1309,8 @@ void GameMenuDialog::DrawTabs(float width) {
   ImGui::Dummy(ImVec2(width, 0.0f));
 }
 
-void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls, int player) {
+void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls, int player,
+                                      const std::vector<size_t>* indices) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const float width = ImGui::GetContentRegionAvail().x;
   const float font = ImGui::GetFontSize();
@@ -1282,8 +1320,9 @@ void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls,
   const float arrow_w = font * 1.6f;
   const bool by_position = rex::cvar::GetFlagByName("input_xbox_layout") == "true";
   int& selected = row_[tab_];
-  for (size_t i = 0; i < rows.size(); ++i) {
-    Setting& s = rows[i];
+  const size_t count = indices ? indices->size() : rows.size();
+  for (size_t i = 0; i < count; ++i) {
+    Setting& s = rows[indices ? (*indices)[i] : i];
     const bool sel = int(i) == selected;
     const ImVec2 p = ImGui::GetCursorScreenPos();
     ImGui::PushID(int(i));
@@ -1299,7 +1338,7 @@ void GameMenuDialog::DrawSettingsRows(std::vector<Setting>& rows, bool controls,
     if (sel && scroll_to_row_) {
       // Whole rows: the chosen one in the middle where the list allows.
       const int visible = std::max(1, int(ImGui::GetWindowHeight() / row_height_ + 0.01f));
-      const int first = std::clamp(int(i) - visible / 2, 0, std::max(0, int(rows.size()) - visible));
+      const int first = std::clamp(int(i) - visible / 2, 0, std::max(0, int(count) - visible));
       ImGui::SetScrollY(float(first) * row_height_);
       scroll_to_row_ = false;
     }
@@ -1464,16 +1503,18 @@ namespace {
 
 // The chosen row's help (and whether it is the four-core warning).
 static const std::string* HelpOf(int tab, const int* rows, const std::vector<GameMenuDialog::Setting>& settings,
+                                 const std::vector<size_t>* tab_indices,
                                  const std::vector<GameMenuDialog::Setting>* controls, bool* warning) {
   if (warning)
     *warning = false;
-  if (tab == 0 && rows[0] < int(settings.size())) {
+  if (tab >= 0 && tab <= 2 && rows[tab] < int(tab_indices[tab].size())) {
+    const GameMenuDialog::Setting& s = settings[tab_indices[tab][size_t(rows[tab])]];
     if (warning)
-      *warning = settings[size_t(rows[0])].key == "four_core_mode";
-    return &settings[size_t(rows[0])].help;
+      *warning = s.key == "four_core_mode";
+    return &s.help;
   }
-  if (tab >= 2 && tab < 6 && rows[tab] < int(controls[tab - 2].size()))
-    return &controls[tab - 2][size_t(rows[tab])].help;
+  if (tab >= 4 && tab < 6 && rows[tab] < int(controls[tab - 4].size()))
+    return &controls[tab - 4][size_t(rows[tab])].help;
   return nullptr;
 }
 
@@ -1507,13 +1548,13 @@ void GameMenuDialog::DrawFooter(float height) {
   const ImVec2 p = ImGui::GetCursorScreenPos();
   dl->AddLine(ImVec2(p.x - 4.0f, p.y + font * 0.2f), ImVec2(p.x + width + 4.0f, p.y + font * 0.2f), U32(kAccentDim), 2.0f);
   bool warning = false;
-  const std::string* help = HelpOf(tab_, row_, settings_, controls_, &warning);
+  const std::string* help = HelpOf(tab_, row_, settings_, tab_indices_, controls_, &warning);
   if (help && !help->empty())
     dl->AddText(g_text_font, g_text_size, ImVec2(p.x + font * 0.3f, p.y + font * 0.45f),
                 U32(warning ? kWarn : kTextDim), help->c_str(), nullptr, width - font * 0.6f);
   // The * note and the buttons, at the bottom.
   const char* keys = tab_ == kAchievements ? kKeysScroll : kKeysList;
-  const bool note = tab_ == kSettings;
+  const bool note = tab_ <= kSystem;
   const bool one_line = TextSize(kNote).x + TextSize(kKeysList).x + font * 1.5f <= width;
   const float keys_y = p.y + height - line + (line - g_text_size) * 0.5f;
   dl->AddText(g_text_font, g_text_size, ImVec2(p.x + width - TextSize(keys).x - font * 0.3f, keys_y), U32(kTextDim),

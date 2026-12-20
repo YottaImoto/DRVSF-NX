@@ -79,7 +79,7 @@ class GameMenuDialog : public rex::ui::ImGuiDialog {
 
  private:
   enum class State { kClosed, kOpening, kOpen, kClosing };
-  enum Tab { kSettings, kAchievements, kP1, kP2, kP3, kP4, kTabCount };
+  enum Tab { kDisplay, kControls, kSystem, kAchievements, kP1, kP2, kTabCount };
 
   void Open();
   void BeginClose();
@@ -94,7 +94,9 @@ class GameMenuDialog : public rex::ui::ImGuiDialog {
   int RowCount() const;
 
   void DrawTabs(float width);
-  void DrawSettingsRows(std::vector<Setting>& rows, bool controls, int player);
+  void DrawSettingsRows(std::vector<Setting>& rows, bool controls, int player,
+                        const std::vector<size_t>* indices = nullptr);
+  void RebuildTabIndices();
   void DrawAchievements();
   void DrawFooter(float height);
   float FooterHeight(float width) const;
@@ -106,10 +108,11 @@ class GameMenuDialog : public rex::ui::ImGuiDialog {
   std::unique_ptr<rex::ui::AchievementIconCache> icons_;
 
   State state_ = State::kClosed;
-  int tab_ = kSettings;
+  int tab_ = kDisplay;
   int row_[kTabCount] = {};
   bool scroll_to_row_ = false;
   std::vector<Setting> settings_;
+  std::vector<size_t> tab_indices_[3];  // kDisplay, kControls, kSystem -> indices into settings_
   std::vector<Setting> controls_[4];
   bool loaded_ = false;
   float row_height_ = 0.0f;

@@ -4,6 +4,7 @@ msaa_level = 2
 frame_cap = "Game"
 input_xbox_layout = false
 banjo_show_fps = true
+menu_color = "Yellow"
 
 # Release logging off to eliminate SD I/O overhead and smooth 1% lows (set "info" + true only when debugging).
 log_level = "off"
