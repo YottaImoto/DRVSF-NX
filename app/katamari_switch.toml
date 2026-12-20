@@ -1,0 +1,132 @@
+# Driver: San Francisco for Nintendo Switch (drvsf-nx): player settings.
+# Built into the NRO (app/katamari_switch.toml); a drvsf-nx.toml next to drvsf-nx.nro overrides them.
+msaa_level = 2
+frame_cap = "Game"
+input_xbox_layout = false
+banjo_show_fps = true
+
+# Release logging off to eliminate SD I/O overhead and smooth 1% lows (set "info" + true only when debugging).
+log_level = "off"
+log_file_writer = false
+renut_diag_formats = false
+
+# CPU cores on Switch:
+# - Main XThread pinned to core 0; UI/ImGui, untile, and XMA/Audio moved off core 0.
+# - IMPORTANT: Keep all guest threads at equal priority (0x3B) — Driver SF has 7 spin-yielding job workers
+#   (@82689580) plus streaming/Bink/timer threads; raising Main/workers above 0x3B causes priority-inversion
+#   livelock on Horizon OS's strict preemptive scheduler.
+asura_switch_ui_thread_off_core0 = true
+banjo_system_core = 2
+banjo_forwarder_program_id = "03DB12CB9DF8C000"
+switch_thread_cores = "Main XThread=0x1,renut untile=0xE@2,XMA Decoder=0xE@2,Audio Worker=0xE@2,XT@82450258=0xE@2"
+switch_thread_priorities = ""
+switch_yield_backoff_exempt = "Main XThread"
+masseffect_switch_ram_1600 = true
+dsf_present_stretch_16x9 = true
+
+# Keep marked D3D device state compares active (Driver SF writes chunks 0x2A40 and 0x2F80 unmarked).
+ssasr_renut_host50_always_compare = "0x2A40,0x2F80"
+renut_marks_learn = true
+ssasr_renut_host50_learn_chunks = 8
+
+# Spin / wait tuning (reverted busy spins that starved cores in renut_011; kept stall_watch off):
+kernel_critsec_direct_futex = true
+kernel_critsec_spin = 0
+kernel_handle_lookup_striped = true
+global_lock_spin = 48
+thread_mutant_acquire_fast = true
+thread_semaphore_address_wait = true
+thread_event_spin = 0
+banjo_stall_watch_waits = false
+audio_xma_kick_without_lock = true
+audio_xma_kick_wake_idle_only = true
+banjo_xma_frame_cache = true
+banjo_xma_frame_cache_hash_only = true
+banjo_xma_frame_cache_mb = 64
+switch_perf_count_calls = false
+banjo_renut_draw_counts = false
+banjo_renut_tags_check = 256
+audio_switch_frames_in_queue = 24
+audio_switch_pump_frames = 4
+
+# Conservative AI trajectory planner budget (5 / 6 / true = original Xbox 360):
+dsf_ai_fp_iters = 2
+dsf_ai_cand_limit = 4
+dsf_ai_extra_variants = true
+
+# File I/O caching (eliminates <256 KB SD card rereads during city streaming):
+masseffect_io_windows_max = 32
+masseffect_io_ranges_mb = 128
+masseffect_io_ranges_min_kb = 0
+masseffect_io_ranges_max_mb = 64
+fnv_io_bink_read_ahead = true
+
+# Visual pipeline (all options can be toggled live in the in-game menu):
+# All 12 Driver SF pre-HUD composite shaders (enables pre-HUD AA/CAS/Clarity, UI-preserving resolution scaling, and live vignette/grain toggles).
+banjo_renut_smaa_after_ps = "12EEEDDAFC72E758,325FA1AD5CF09BF6,33D17C92FFCDA062,3880CC9D1779ACAD,400F4E2B9D2410C9,4F29B604683C1584,651D16C8B93782EB,9F4D697792388F45,9FBA45313869FCE2,C6AB26A562EF1782,D84B382C14D3E953,E965EE730BFD0635"
+dsf_vignette = false
+dsf_film_grain = false
+
+# Anti-shimmer 60 FPS visual pipeline (all options toggleable live in the in-game menu):
+# - Built-in FXAA with sensitive edge threshold (catches distant building edges & thin wires without ringing)
+# - Bilinear upscale & hardware bilinear scan-out (matches Xbox 360 1088x720 -> 1280x720 scaler; avoids double FSR EASU + CAS shimmer)
+# - F3NX 3D Post-Filter / CAS / Clarity / FSR 1 remain available live in the in-game menu anytime.
+banjo_renut_smaa = false
+renut_aa_handheld = "FXAA"
+renut_aa_docked = "FXAA"
+renut_fxaa_threshold = 0.0833
+renut_fxaa_threshold_min = 0.04
+f3_post_filter = 0
+f3_post_filter_strength = 2
+f3_cas_sharpness = 0
+f3_clarity = 0
+banjo_renut_upscale_filter = 0
+f3_fsr1 = false
+
+# Renderer tuning (stream cache 320 MB eliminates 31-41 MB/10s city geometry evictions & mesh-object gen resets):
+banjo_deko3d_kick_submit = false
+banjo_deko3d_eager_kicks = false
+banjo_display_sync = false
+banjo_deko3d_background_compile_share = 20
+fnv_deko3d_split_draws = 0
+banjo_renut_stream_cache_mb = 320
+banjo_renut_stream_cache_idle_s = 60
+ssasr_capture_pool_mb = 96
+
+# Native full resolution by default (GPU sits at ~55-63% while CPU is the bottleneck, so no reason to downgrade res;
+# dynamic resolution and lower steps 540p-684p remain available live in the in-game menu).
+asura_renut_scale_without_composite_list = true
+banjo_renut_render_height_handheld = 720
+banjo_renut_dynamic_resolution_handheld = false
+banjo_renut_dynamic_handheld_low = 612
+banjo_renut_dynamic_handheld_high = 720
+banjo_renut_render_height_docked = 1080
+banjo_renut_display_height_docked = 1080
+banjo_renut_dynamic_resolution_docked = false
+banjo_renut_dynamic_docked_low = 720
+banjo_renut_dynamic_docked_high = 1080
+banjo_renut_dynamic_gpu_ms = 15.5
+sasrt_dynamic_cpu_aware = false
+banjo_renut_dynamic_average_weight = 0.15
+banjo_renut_dynamic_down_s = 0.5
+banjo_renut_dynamic_down_to_room = false
+sasrt_dynamic_up_one_step = true
+sasrt_dynamic_up_room_ms = 3.0
+
+[input_p1]
+a = ""
+b = ""
+x = ""
+y = ""
+lb = ""
+rb = ""
+lt = ""
+rt = ""
+start = ""
+back = ""
+ls = ""
+rs = ""
+up = ""
+down = ""
+left = ""
+right = ""

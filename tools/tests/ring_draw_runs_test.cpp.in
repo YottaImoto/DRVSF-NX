@@ -1,0 +1,129 @@
+// ring_draw_runs_test.py puts the draw runs of backend/render_thread.cpp in the three places below and builds this.
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <mutex>
+#include <random>
+#include <thread>
+#include <vector>
+
+int32_t g_turns = 16;
+struct Chain { Chain &range(int, int) { return *this; } Chain &lifecycle(int) { return *this; } };
+namespace rex::cvar { struct Lifecycle { static constexpr int kInitOnly = 0; }; }
+#define REXCVAR_DEFINE_INT32(name, value, ...) [[maybe_unused]] static Chain reg_##name = Chain()
+namespace banjo::renut_gpu { int g_ab_off_plain = 0; }
+#define REXCVAR_GET(name) g_turns
+constexpr uint64_t kRingSlots = 64;  // small: the runs' slots come round often
+constexpr uint32_t kRingRunDraws = 12;
+inline uint32_t RingRunLimit() { return 12; }
+struct PushHot { bool on = false; uint32_t run_limit = 12; } g_push_hot;
+struct Item { void (*plain)(void *) = nullptr; void *arg = nullptr; const void *prefetch[2] = {}; uint16_t prefetch1_lines = 0; bool locked = false; };
+struct alignas(64) RingSlot { std::atomic<uint64_t> seq{0}; Item item; };
+RingSlot g_ring[kRingSlots];
+std::atomic<uint64_t> g_enqueue{0};
+inline bool RingReady(uint64_t pos) { return g_ring[pos & (kRingSlots - 1)].seq.load(std::memory_order_acquire) == pos + 1; }
+RingSlot *ClaimRingSlot(uint64_t &pos) {
+  pos = g_enqueue.load(std::memory_order_relaxed);
+  for (;;) {
+    RingSlot *slot = &g_ring[pos & (kRingSlots - 1)];
+    const int64_t diff = int64_t(slot->seq.load(std::memory_order_acquire) - pos);
+    if (diff == 0) {
+      if (g_enqueue.compare_exchange_weak(pos, pos + 1, std::memory_order_seq_cst, std::memory_order_relaxed))
+        return slot;
+    } else {
+      if (diff < 0)
+        std::this_thread::yield();
+      pos = g_enqueue.load(std::memory_order_relaxed);
+    }
+  }
+}
+void PublishRingSlot(RingSlot *slot, uint64_t pos, bool) { slot->seq.store(pos + 1, std::memory_order_seq_cst); }
+
+@STATE@
+@OWNER@
+void RunRingDraws(void *arg) {
+  const RingDrawRun &run = *static_cast<const RingDrawRun *>(arg);
+  const uint32_t n = uint32_t(run.state.load(std::memory_order_acquire) & kRunCount);
+  for (uint32_t i = 0; i < n; ++i)
+    run.fn(run.draw[i].arg);
+}
+@RUNS@
+
+constexpr int kThreads = 4;
+constexpr uint64_t kDraws = 60000;
+uint64_t g_next[kThreads], g_run = 0, g_wrong = 0, g_ordered = 0;  // the render thread's
+struct Draw { uint32_t thread; uint64_t number, order; };         // order: of all threads' ordered pushes, or 0
+void DrawOne(void *arg) {
+  const Draw &d = *static_cast<Draw *>(arg);
+  ++g_run;
+  g_wrong += d.number != g_next[d.thread];
+  g_next[d.thread] = d.number + 1;
+  if (d.order) {
+    g_wrong += d.order <= g_ordered;
+    g_ordered = d.order;
+  }
+}
+void PushOne(Draw *d) {
+  if (g_ring_runs && RingRunAppend(&DrawOne, d, nullptr, 0))
+    return;
+  uint64_t pos;
+  RingSlot *slot = ClaimRingSlot(pos);
+  CloseEarlierRun(pos);
+  slot->item = Item{&DrawOne, d};
+  PublishRingSlot(slot, pos, true);
+}
+
+int main(int argc, char **argv) {
+  if (argc > 1)
+    g_turns = std::atoi(argv[1]);
+  for (uint64_t i = 0; i < kRingSlots; ++i)
+    g_ring[i].seq.store(i);
+  g_ring_runs = new RingDrawRun[kRingSlots];
+  std::vector<std::vector<Draw>> draws(kThreads, std::vector<Draw>(kDraws));
+  std::mutex ordered;
+  uint64_t order = 0;
+  std::atomic<int> running{kThreads};
+  std::vector<std::thread> threads;
+  for (int t = 0; t < kThreads; ++t)
+    threads.emplace_back([&, t] {
+      std::minstd_rand r(77 + t);
+      for (uint64_t i = 0; i < kDraws;) {
+        const uint64_t burst = std::min<uint64_t>(kDraws - i, 1 + r() % 200);
+        const bool together = r() % 3 == 0;  // a whole burst in an order the other threads keep to
+        std::unique_lock lock(ordered, std::defer_lock);
+        if (together)
+          lock.lock();
+        for (uint64_t k = 0; k < burst; ++k, ++i) {
+          draws[t][i] = {uint32_t(t), i, together ? ++order : 0};
+          PushOne(&draws[t][i]);
+        }
+        if (lock.owns_lock())
+          lock.unlock();
+        if (r() % 4 == 0)
+          std::this_thread::sleep_for(std::chrono::microseconds(r() % 300));
+      }
+      --running;
+    });
+  const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+  for (uint64_t pos = 0; g_run < kThreads * kDraws && std::chrono::steady_clock::now() < until;) {
+    if (!RingReady(pos))
+      CloseRingRun(pos, 3, false);
+    if (!RingReady(pos)) {
+      std::this_thread::yield();
+      continue;
+    }
+    RingSlot &slot = g_ring[pos & (kRingSlots - 1)];
+    slot.item.plain(slot.item.arg);
+    slot.seq.store(pos + kRingSlots, std::memory_order_release);
+    ++pos;
+  }
+  const bool ok = g_run == kThreads * kDraws && !g_wrong;
+  std::printf("%s: %llu of %llu draws run, %llu out of their order, %llu runs of %llu draws, the drawing thread changed %llu times\n",
+              ok ? "PASS" : "FAIL", (unsigned long long)g_run, (unsigned long long)(kThreads * kDraws), (unsigned long long)g_wrong,
+              (unsigned long long)g_ring_runs_done.load(), (unsigned long long)g_ring_run_draws.load(), (unsigned long long)g_ring_run_turns.load());
+  std::fflush(stdout);
+  std::_Exit(ok ? 0 : 1);
+}

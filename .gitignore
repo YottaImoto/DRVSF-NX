@@ -1,0 +1,54 @@
+# Game-derived content: never commit
+assets/
+app/assets/
+app/cache/
+app/generated/*
+!app/generated/rexglue.cmake
+app/out/
+out/
+sdk/out/
+build/
+build-*/
+*.xex
+*.xexp
+*.iso
+*.dngc
+*.sp
+*.pck
+logs/
+
+# Build/temp
+*.log
+__pycache__/
+*.pyc
+
+# Built and game-derived binaries/caches
+*.nro
+*.nso
+*.nacp
+*.elf
+*.mesp
+*.mesp.idx
+*.dksh
+*.ucode
+*.rgba
+*.mp4
+*.zip
+deko3d_shaders*.bin
+deko3d_shaders*.bin.idx
+deko3d_glsl*.bin
+pipeline_list*.bin
+vfs_index*.bin
+
+# Tools working files
+tools/difftest/dp.*
+tools/difftest/shtool/obj/
+tools/difftest/shtool/bin/
+
+# PGO profiles: keep merged .gcda arc counts (no game code or data), ignore raw streams
+pgo/*
+!pgo/*.gcda
+pgo-inplace/*
+!pgo-inplace/*.gcda
+!pgo-inplace/source_root.sha256
+*.stream

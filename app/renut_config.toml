@@ -1,0 +1,130 @@
+# Driver SF 5553087E, media 24746DEA, version 0.0.0.6
+includes = [
+  "config/renut_funcs.toml",
+  "config/renut_hooks.toml",
+  "overrides.toml",
+]
+
+# Safe optimised codegen keys (same set as F3NX / katamari-nx):
+cr_as_local = true
+ctr_as_local = true
+xer_as_local = true
+reserved_as_local = true
+skip_msr = true
+dform_disp_split = true
+fctiwz_inline = true
+fcti_inline = true
+dcbt_prefetch = true
+rotate_word_shifts = true
+fp_compares_modeless = true
+fp_mode_lookahead = true
+fp_mode_lookahead_past_branch = true
+fp_copy_pairs = true
+fp_copy_forwarding = true
+div_inline = true
+fp_moves_modeless = true
+extra_instructions = true
+
+# Diet codegen (audited with tools/read_before_write.py --noreturn=825BF6B0):
+non_volatile_as_local = true
+non_volatile_as_local_keep = ["v64-v127"]
+elide_lr_stores = true
+
+# Driver SF (5553087E) XDK CRT setjmp / longjmp:
+setjmp_address = 0x8262CE20
+longjmp_address = 0x825BF6B0
+
+[functions]
+# Tail branch at 0x82A38E1C missed by automatic discovery.
+"0x82A38E10" = {}
+# Adjacent tail thunks to 0x826F25B0. Referenced by both tables at
+# 0x821191F8/0x82119208 and 0x82119298/0x821192A8.
+"0x826F27A8" = {}
+"0x826F27B0" = {}
+
+# Retail vtable entries, with the referring table slot.
+"0x82176AB8" = {} # 0x8210CA40
+"0x821AA710" = {} # 0x820D4C74
+"0x821AA718" = {} # 0x820D4918
+"0x821AA728" = {} # 0x820D4C68
+"0x821AA738" = {} # 0x820D4C88
+"0x821AA740" = {} # 0x820D4C6C
+"0x821AA750" = {} # 0x820D4C8C
+"0x821AA758" = {} # 0x820D4914
+"0x821AA768" = {} # 0x820D4C7C
+"0x821B9178" = {} # 0x820D55AC
+"0x82249740" = {} # 0x8210C498
+"0x8224A048" = {} # 0x8210C38C
+"0x8224A058" = {} # 0x8210C63C
+"0x8224A068" = {} # 0x8210C3A4
+"0x8224A078" = {} # 0x8210C3AC
+"0x8224A088" = {} # 0x8210C654
+"0x8224A098" = {} # 0x8210C664
+"0x8224A0A8" = {} # 0x8210C674
+"0x8224A0B8" = {} # 0x8210C67C
+"0x8224A0C8" = {} # 0x8210C684
+"0x8224A0D8" = {} # 0x8210C68C
+"0x8224A0E8" = {} # 0x8210C694
+"0x8224A0F8" = {} # 0x8210C69C
+"0x8224A108" = {} # 0x8210C6A4
+"0x8224A118" = {} # 0x8210C6B0
+"0x8226B7D8" = {} # 0x82114678
+"0x8226F7A0" = {} # 0x82117BF8
+"0x82271EC8" = {} # 0x82118534
+"0x822A2418" = {} # 0x8211A7A8
+"0x822A2480" = {} # 0x8211A7B8
+"0x822A6CD0" = {} # 0x8211AD90
+"0x822A6CD8" = {} # 0x8211AD8C
+"0x823979A8" = {} # 0x8200D0CC
+"0x823979D0" = {} # 0x8200D0AC
+"0x82397C78" = {} # 0x8200D120
+"0x824495F0" = {} # 0x8202EAB8
+"0x82457E98" = {} # 0x8202C908
+"0x82486608" = {} # 0x8202E594
+"0x8249CBD8" = {} # 0x8202F48C
+"0x8249FBF8" = {} # 0x8202F664
+"0x824D1FC0" = {} # 0x82056514
+"0x8253DDE0" = {} # 0x82057A28
+"0x82541BC8" = {} # 0x82057F04
+"0x82541BD0" = {} # 0x82057F0C
+"0x82541BD8" = {} # 0x82057B74
+"0x82541BE8" = {} # 0x82057F48
+"0x82541BF0" = {} # 0x82057F1C
+"0x82541BF8" = {} # 0x82057E50
+"0x82541C50" = {} # 0x82057DE8
+"0x82547D08" = {} # 0x82057F10
+"0x82547D10" = {} # 0x82057F24
+"0x82547D18" = {} # 0x82057ED4
+"0x82547D28" = {} # 0x82057F38
+"0x82547D30" = {} # 0x82057F34
+"0x82547D38" = {} # 0x82057F00
+"0x82547D40" = {} # 0x82057F40
+"0x82547D48" = {} # 0x82057EF0
+"0x825480D0" = {} # 0x82057F30
+"0x825480D8" = {} # 0x82057F20
+"0x825480E0" = {} # 0x82057F3C
+"0x825480E8" = {} # 0x82057F14
+"0x825480F0" = {} # 0x82057F68
+"0x8254D510" = {} # 0x8205807C
+"0x8254E148" = {} # 0x82058010
+"0x8254ED60" = {} # 0x820580C8
+"0x8254F248" = {} # 0x820580BC
+"0x82551AD8" = {} # 0x82058234
+"0x82561338" = {} # 0x820CD534
+"0x8262DBB0" = {} # 0x8211B254
+"0x8262DBC0" = {} # 0x8211B20C
+"0x826BCA00" = {} # 0x821194F4
+"0x826BCA30" = {} # 0x821194D8
+"0x82754D88" = {} # 0x821146E8
+"0x827BF880" = {} # 0x821127D8
+"0x827C0160" = {} # 0x82112974
+"0x8281C478" = {} # 0x8210BBD0
+"0x8281E778" = {} # 0x8210CB58
+"0x8281E798" = {} # 0x8210CB3C
+"0x8281EA18" = {} # 0x8210CA10
+"0x8281EA28" = {} # 0x8210C9FC
+"0x828204E0" = {} # 0x8210C64C
+"0x828204F0" = {} # 0x8210C644
+"0x82823628" = {} # 0x8210CF34
+"0x82910410" = {} # 0x820D5524
+"0x82A0C9B8" = {} # 0x820CD474
