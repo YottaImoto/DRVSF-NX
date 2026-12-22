@@ -1648,15 +1648,11 @@ if(REXGLUE_PLATFORM_SWITCH)
     if(EXISTS "${RENUT_ICON}")
         set(RENUT_ICON_ARG ICON "${RENUT_ICON}")
     endif()
-    # katamari-nx (2026-11-02, the user's request): author ChanseyIsTheBest, the user's icon (the cover art).
-    # 2026-11-05: version 1.0.1, the game's memory and the NRO's code on 2 MB blocks, and the boot's cvars.
-    # 2026-11-24 (the user: "make nro 1.0.2"): version 1.0.2, the H.265 / Opus / LZ4-ZXC media, the installer's VFS
-    # index, the DLC read in place and the collection screen's tile fix.
-    # 2026-12-14 (the user): version 1.0.3, the same settings as 1.0.2 on the base's ports up to 765, trained anew.
+    # drvsf-nx: NACP metadata shown in Sphaira / Homebrew Menu.
     rexglue_switch_add_nro(renut
         NAME "${RENUT_GAME_NAME}"  # port 193: set once, above
-        AUTHOR "ChanseyIsTheBest"
-        VERSION "1.0.3"
+        AUTHOR "YottaImoto"
+        VERSION "1.0.1"
         ${RENUT_ICON_ARG})
 endif()
 
